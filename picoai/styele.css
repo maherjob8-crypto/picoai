@@ -1,0 +1,184 @@
+/* إعدادات عامة */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Tajawal', sans-serif;
+}
+
+body {
+    background-color: #0b0b0b; /* أسود داكن جداً */
+    color: #ffffff;
+}
+
+/* الألوان الخاصة */
+.gold-text {
+    color: #DAA520; /* أصفر ذهبي داكن */
+}
+
+/* الشريط العلوي */
+.navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 50px;
+    background-color: #111;
+    border-bottom: 2px solid #DAA520;
+}
+
+.logo {
+    font-size: 28px;
+    font-weight: bold;
+}
+
+.logo span {
+    color: #DAA520;
+}
+
+nav ul {
+    list-style: none;
+    display: flex;
+    gap: 20px;
+}
+
+nav ul li a {
+    color: #fff;
+    text-decoration: none;
+    transition: color 0.3s ease;
+}
+
+nav ul li a:hover {
+    color: #DAA520;
+}
+
+/* الأزرار */
+button {
+    cursor: pointer;
+    font-family: 'Tajawal', sans-serif;
+    font-weight: bold;
+    border: none;
+    border-radius: 5px;
+    transition: background 0.3s ease;
+}
+
+.login-btn {
+    background-color: transparent;
+    color: #DAA520;
+    border: 1px solid #DAA520;
+    padding: 8px 20px;
+}
+
+.login-btn:hover {
+    background-color: #DAA520;
+    color: #000;
+}
+
+.cta-btn {
+    background-color: #DAA520;
+    color: #000;
+    padding: 15px 30px;
+    font-size: 18px;
+    margin-top: 20px;
+}
+
+.cta-btn:hover {
+    background-color: #b8860b;
+}
+
+/* القسم الرئيسي */
+.hero {
+    position: relative;
+    padding: 100px 50px;
+    text-align: center;
+    overflow: hidden;
+    min-height: 60vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hero-content {
+    position: relative;
+    z-index: 2;
+    max-width: 600px;
+}
+
+.hero-content h1 {
+    font-size: 48px;
+    margin-bottom: 20px;
+}
+
+.hero-content p {
+    font-size: 18px;
+    line-height: 1.6;
+    color: #cccccc;
+}
+
+/* الشموع اليابانية في الخلفية */
+.candlesticks-bg {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    opacity: 0.15; /* شفافية خفيفة حتى لا تزعج النص */
+}
+
+.candle {
+    position: absolute;
+    width: 20px;
+    bottom: 10%;
+}
+
+.candle::before, .candle::after {
+    content: '';
+    position: absolute;
+    width: 2px;
+    left: 9px;
+    background-color: inherit;
+}
+
+.candle::before {
+    top: -20px;
+    height: 20px;
+}
+
+.candle::after {
+    bottom: -20px;
+    height: 20px;
+}
+
+.green { background-color: #00ff00; }
+.red { background-color: #ff0000; }
+
+/* الفواصل الذهبية الداكنة */
+.section-divider {
+    height: 4px;
+    background: linear-gradient(90deg, transparent, #DAA520, transparent);
+    margin: 40px 0;
+}
+
+/* منطقة رفع الشارت */
+.upload-area {
+    text-align: center;
+    padding: 50px;
+}
+
+.upload-box {
+    margin-top: 30px;
+    border: 2px dashed #DAA520;
+    padding: 50px;
+    border-radius: 10px;
+    background-color: #1a1a1a;
+}
+
+.upload-box input[type="file"] {
+    display: none;
+}
+
+.upload-box label {
+    cursor: pointer;
+    color: #DAA520;
+    font-size: 18px;
+    font-weight: bold;
+}

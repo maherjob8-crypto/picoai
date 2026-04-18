@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم Pico Ai</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="manifest" href="/manifest.json">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Tajawal', sans-serif; }
+        body { background: #0b0b0b; color: #fff; display: flex; height: 100vh; overflow: hidden; }
+        .gold { color: #DAA520; }
+        
+        .sidebar { width: 250px; background: #111; border-left: 2px solid #DAA520; display: flex; flex-direction: column; }
+        .logo { font-size: 28px; font-weight: bold; text-align: center; margin: 30px 0; }
+        .logo span { color: #DAA520; }
+        .nav-item { padding: 15px 25px; cursor: pointer; border-bottom: 1px solid #222; transition: 0.3s; color: #aaa; }
+        .nav-item:hover, .nav-item.active { background: #DAA520; color: #000; font-weight: bold; }
+        .logout { margin-top: auto; color: #ff4444; border-top: 1px solid #333; }
+        .logout:hover { background: #ff4444; color: #fff; }
+
+        .content { flex-grow: 1; padding: 40px; overflow-y: auto; background: radial-gradient(circle at top left, #1a1a1a, #0b0b0b); }
+        .section { display: none; animation: fadeIn 0.4s ease; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .pico-popup {
+            display: none; position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: #DAA520; color: #000; padding: 15px 30px; border-radius: 5px;
+            box-shadow: 0 10px 30px rgba(218,165,32,0.3); z-index: 9999; font-weight: bold; font-size: 16px;
+            animation: popIn 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55); text-align: center;
+        }
+        @keyframes popIn { from { top: -100px; } to { top: 20px; } }
+
+        h2 { border-bottom: 2px solid #DAA520; padding-bottom: 10px; margin-bottom: 30px; display: inline-block; }
+        .stat-card, .msg-card { background: rgba(255,255,255,0.05); padding: 25px; border-radius: 10px; border: 1px solid #333; margin-bottom: 20px; }
+        .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+
+        table { width: 100%; border-collapse: collapse; background: rgba(255,255,255,0.02); }
+        th, td { padding: 15px; text-align: right; border-bottom: 1px solid #333; }
+        th { background: #111; color: #DAA520; }
+        
+        .upload-box { border: 2px dashed #DAA520; padding: 40px; border-radius: 15px; background: rgba(26,26,26,0.8); text-align: center; }
+        
+        .btn { background: #DAA520; color: #000; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.3s; margin: 2px; }
+        .btn:hover { background: #b8860b; }
+        .btn-red { background: #ff4444; color: #fff; }
+        .btn-gray { background: #555; color: #fff; }
+        .btn-green { background: #00ff00; color: #000; }
+        
+        input, select, textarea { width: 100%; padding: 12px; margin: 10px 0; background: #000; border: 1px solid #333; color: #fff; border-radius: 5px; }
+        .pay-box { background: #111; border: 1px solid #DAA520; padding: 20px; border-radius: 10px; display: none; margin-top:10px; }
+    </style>
+</head>
+<body>
+
+    <div id="picoAlert" class="pico-popup"></div>
+
+    <div class="sidebar">
+        <div class="logo">Pico <span>Ai</span></div>
+        <div class="nav-item active user-only" id="menu-analyze" onclick="showSec('analyze-sec')">منصة التحليل AI</div>
+        <div class="nav-item user-only" id="menu-sub" onclick="showSec('sub-sec')">الاشتراك والدفع</div>
+        <div class="nav-item user-only" onclick="showSec('support-sec')">الدعم الفني</div>
+        
+        <div class="nav-item admin-only" style="display:none;" onclick="showSec('admin-stats')">إحصائيات المنصة</div>
+        <div class="nav-item admin-only" style="display:none;" onclick="showSec('admin-users')">إدارة المشتركين</div>
+        <div class="nav-item admin-only" style="display:none;" onclick="showSec('admin-support')">صندوق الرسائل</div>
+        <div class="nav-item admin-only" style="display:none;" onclick="showSec('admin-broadcast')">الإشعارات العامة</div>
+        <div class="nav-item logout" onclick="logout()">تسجيل الخروج</div>
+    </div>
+
+    <div class="content">
+        
+        <div id="analyze-sec" class="section active user-only">
+            <h2>التحليل الذكي (SMC - 15M)</h2>
+            <div id="analyzeContainer"><p>جاري التحقق... ⏳</p></div>
+        </div>
+
+        <div id="sub-sec" class="section user-only">
+            <h2>تفعيل العضوية</h2>
+            <div class="stat-card">
+                <p style="font-size: 18px;">الاشتراك: <strong id="subStatusText" class="gold">...</strong> | باقي: <strong id="subDaysLeft">...</strong></p>
+                <div id="paymentArea" style="margin-top:20px; border-top:1px solid #333; padding-top:20px;">
+                    <select id="payMethod" onchange="showPayBox(this.value)">
+                        <option value="">-- اختر طريقة الدفع (50$) --</option>
+                        <option value="usdt">USDT (BEP20)</option>
+                        <option value="sham">شام كاش (دولار)</option>
+                    </select>
+                    <div id="pay-usdt" class="pay-box"><p>المحفظة: <code class="gold">0x42D3F1692fD74766207dF3aCBBd6b9BE7681e5d0</code></p></div>
+                    <div id="pay-sham" class="pay-box"><p>الرقم: <strong class="gold">f17df32ecd8e733502fa31b7b6e1b3f2</strong></p></div>
+                    <div id="proof-box" style="display:none; margin-top:15px;">
+                        <input type="text" id="txid" placeholder="أدخل رقم العملية (TxID)...">
+                        <button class="btn" onclick="submitTx()">إرسال للإدارة للتأكيد</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="support-sec" class="section user-only">
+            <h2>مراسلة الإدارة</h2>
+            <textarea id="supportMsg" rows="4" placeholder="اكتب مشكلتك هنا..."></textarea>
+            <button class="btn" onclick="sendSupport()">إرسال الرسالة</button>
+            <div id="myMessages" style="margin-top:30px;"></div>
+        </div>
+
+        <div id="admin-stats" class="section admin-only">
+            <h2>إحصائيات المنصة</h2>
+            <div class="cards-grid">
+                <div class="stat-card">الزوار التراكمي<h3 id="st-vis">0</h3></div>
+                <div class="stat-card">إجمالي المسجلين<h3 id="st-usr">0</h3></div>
+                <div class="stat-card">رسائل مفتوحة<h3 id="st-msg">0</h3></div>
+            </div>
+        </div>
+
+        <div id="admin-users" class="section admin-only">
+            <h2>إدارة المشتركين وطلبات الدفع</h2>
+            <div style="overflow-x: auto;">
+                <table id="adminUsersTable"></table>
+            </div>
+        </div>
+
+        <div id="admin-support" class="section admin-only">
+            <h2>صندوق رسائل الأعضاء</h2>
+            <div id="adminMsgsList"></div>
+        </div>
+
+        <div id="admin-broadcast" class="section admin-only">
+            <h2>نشر إشعار عام</h2>
+            <div class="stat-card">
+                <textarea id="bcMsg" rows="3" placeholder="الإشعار الذي سيظهر للجميع..."></textarea>
+                <button class="btn" onclick="sendBroadcast()">نشر الإشعار الآن</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const userEmail = localStorage.getItem('picoUserEmail');
+        const userRole = localStorage.getItem('picoUserRole');
+        const userName = localStorage.getItem('picoUserName');
+
+        if (!userEmail) { window.location.href = '/'; }
+
+        function showNotify(msg) {
+            const el = document.getElementById('picoAlert');
+            el.innerText = msg;
+            el.style.display = 'block';
+            setTimeout(() => { el.style.display = 'none'; }, 4000);
+        }
+
+        window.onload = async function() {
+            if (userRole === 'admin') {
+                document.querySelectorAll('.user-only').forEach(e => e.style.display = 'none');
+                document.querySelectorAll('.admin-only').forEach(e => e.style.display = 'block');
+                showSec('admin-stats');
+                loadAdminStats();
+                loadAdminUsers();
+                loadAdminSupport();
+            } else {
+                await refreshUserStatus(); 
+                renderUserView();
+                loadMyMsgs();
+            }
+            checkBroadcast();
+        };
+
+        // ================= المستخدم =================
+        async function refreshUserStatus() {
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000); 
+                const res = await fetch(`/api/user/status?email=${userEmail}`, { signal: controller.signal });
+                clearTimeout(timeoutId);
+                if(res.ok) {
+                    const data = await res.json();
+                    localStorage.setItem('picoUserSub', data.subscription);
+                    localStorage.setItem('picoUserExpiry', data.expiry || '--');
+                    localStorage.setItem('picoUserStatus', data.status);
+                }
+            } catch (e) { console.warn("تأخر السيرفر"); }
+        }
+
+        function renderUserView() {
+            const sub = localStorage.getItem('picoUserSub');
+            const exp = localStorage.getItem('picoUserExpiry');
+            const status = localStorage.getItem('picoUserStatus');
+            const container = document.getElementById('analyzeContainer');
+            
+            if(status === 'banned') {
+                document.getElementById('subStatusText').innerHTML = "<span style='color:red;'>محظور 🚫</span>";
+                container.innerHTML = `<div class="stat-card"><p style="color:#ff4444; font-size:20px;">تم حظرك من المنصة.</p></div>`;
+                return;
+            }
+
+            document.getElementById('subStatusText').innerText = sub === 'active' ? 'مفعل ✅' : 'غير مفعل ❌';
+            document.getElementById('subStatusText').style.color = sub === 'active' ? '#0f0' : '#ff4444';
+
+            let daysLeftText = "---";
+            if(exp && exp !== '--') {
+                const diff = new Date(exp) - new Date();
+                const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+                daysLeftText = days > 0 ? `${days} يوم` : "انتهى الاشتراك";
+            }
+            document.getElementById('subDaysLeft').innerText = daysLeftText;
+            
+            if (sub === 'active') {
+                container.innerHTML = `
+                    <div class="upload-box" id="uploadArea">
+                        <input type="file" id="chartInput" accept="image/*" style="display:none;">
+                        <label for="chartInput" class="btn" style="padding:15px 30px; font-size:18px;">📥 ارفع صورة الشارت</label>
+                    </div>
+                    <div id="aiResult"></div>
+                `;
+                setupUploadListener();
+            } else {
+                container.innerHTML = `<div class="stat-card"><p style="color:#ff4444;">يجب تفعيل الاشتراك للوصول للتحليل.</p></div>`;
+            }
+        }
+
+        function setupUploadListener() {
+            const input = document.getElementById('chartInput');
+            if(!input) return;
+            input.addEventListener('change', async function() {
+                const file = this.files[0];
+                if (!file) return;
+                
+                const resultDiv = document.getElementById('aiResult');
+                const uploadArea = document.getElementById('uploadArea');
+                uploadArea.innerHTML = `<h3 class="gold">جاري تحليل الشارت بواسطة AI... 🧠</h3>`;
+
+                const formData = new FormData();
+                formData.append('chart_image', file);
+
+                try {
+                    const res = await fetch('/api/analyze-chart', { method: 'POST', body: formData });
+                    const data = await res.json();
+                    
+                    if(data.status === 'success') {
+                        uploadArea.innerHTML = `<label for="chartInput" class="btn">تحليل صورة جديدة</label>`;
+                        resultDiv.innerHTML = `
+                            <div class="stat-card" style="border-color:#DAA520; margin-top:20px; text-align:right;">
+                                <h3 class="gold" style="margin-bottom: 15px;">🎯 توصية SMC احترافية:</h3>
+                                <p style="font-size:22px; margin-bottom:15px;">نوع الصفقة: <strong style="color:${data.signal.type==='BUY'?'#0f0':'#f00'}">${data.signal.type}</strong></p>
+                                
+                                <div style="background: rgba(0,0,0,0.5); padding: 15px; border-radius: 8px; margin-bottom: 15px;">
+                                    <p style="margin-bottom:8px; font-size:18px;">🟢 دخول: <strong>${data.signal.entry}</strong></p>
+                                    <p style="margin-bottom:8px; font-size:18px;">🔴 ستوب لوز: <strong style="color:#f00">${data.signal.stop_loss}</strong></p>
+                                    <p style="font-size:18px;">🎯 هدف: <strong style="color:#0f0">${data.signal.take_profit}</strong></p>
+                                </div>
+                                
+                                <hr style="border: 1px solid #333; margin: 15px 0;">
+                                <p style="color:#ddd; font-size:16px; line-height:1.7;"><strong>📝 التفسير الفني:</strong> ${data.signal.explanation}</p>
+                                <p style="font-size:13px; color:#777; margin-top:15px;">نسبة الثقة: ${data.signal.confidence}</p>
+                            </div>
+                        `;
+                    } else {
+                        throw new Error(data.detail || "فشل التحليل");
+                    }
+                } catch (e) { 
+                    uploadArea.innerHTML = `<label for="chartInput" class="btn">فشل التحليل. أعد المحاولة</label>`;
+                    showNotify("❌ " + (e.message || "حدث خطأ أثناء الاتصال بالذكاء الاصطناعي"));
+                }
+            });
+        }
+
+        async function sendSupport() {
+            const msg = document.getElementById('supportMsg').value;
+            if(!msg) return showNotify("⚠️ اكتب رسالة أولاً");
+            await fetch('/api/support/send', { method: 'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email: userEmail, message: msg}) });
+            showNotify("✅ تم إرسال رسالتك للإدارة");
+            document.getElementById('supportMsg').value = '';
+            loadMyMsgs();
+        }
+
+        async function loadMyMsgs() {
+            const box = document.getElementById('myMessages');
+            try {
+                const res = await fetch(`/api/support/my_msgs?email=${userEmail}`);
+                const msgs = await res.json();
+                if (Array.isArray(msgs) && msgs.length > 0) {
+                    box.innerHTML = msgs.map(m => `
+                        <div class="msg-card">
+                            <p><strong>أنت:</strong> ${m.msg}</p>
+                            <p class="gold" style="margin-top:10px;"><strong>الرد:</strong> ${m.reply || 'بانتظار رد الإدارة...'}</p>
+                        </div>
+                    `).join('');
+                } else {
+                    box.innerHTML = '<p style="color:#777; text-align:center;">لا يوجد رسائل سابقة.</p>';
+                }
+            } catch (err) { box.innerHTML = '<p style="color:#ff4444;">تعذر جلب الرسائل.</p>'; }
+        }
+
+        async function submitTx() { 
+            const txid = document.getElementById('txid').value;
+            if(!txid) return showNotify("⚠️ الرجاء إدخال رقم الحوالة (TxID)");
+            await fetch('/api/payment/submit', { method: 'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email: userEmail, txid: txid}) });
+            showNotify("✅ تم إرسال رقم الحوالة للإدارة بنجاح"); 
+            document.getElementById('txid').value=''; 
+        }
+
+        // ================= الإدارة =================
+        async function loadAdminStats() {
+            const res = await fetch('/api/admin/stats');
+            const d = await res.json();
+            document.getElementById('st-vis').innerText = d.visitors;
+            document.getElementById('st-usr').innerText = d.total_users;
+            document.getElementById('st-msg').innerText = d.open_tickets;
+        }
+
+        async function loadAdminUsers() {
+            const tbl = document.getElementById('adminUsersTable');
+            try {
+                const res = await fetch('/api/admin/users');
+                const users = await res.json();
+                
+                tbl.innerHTML = `
+                    <tr>
+                        <th>المستخدم</th>
+                        <th>الاشتراك</th>
+                        <th>باقي (أيام)</th>
+                        <th>الإجراءات وطلبات الدفع</th>
+                    </tr>
+                `;
+
+                if (Array.isArray(users)) {
+                    users.forEach(u => {
+                        let remaining = "---";
+                        if(u.expiry && u.expiry !== '') {
+                            const diff = new Date(u.expiry) - new Date();
+                            const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+                            remaining = days > 0 ? days : 0;
+                        }
+
+                        // بناء الأزرار الذكية بناءً على وجود طلب دفع
+                        let actionButtons = "";
+                        let paymentBadge = "";
+
+                        if (u.txid) {
+                            paymentBadge = `<br><span style="background:#222; color:#DAA520; padding:2px 5px; border-radius:3px; font-size:12px;">طلب تفعيل: ${u.txid}</span>`;
+                            actionButtons += `<button class="btn btn-green" onclick="adminAction('${u.email}', 'approve')">قبول الدفع وتفعيل</button>`;
+                            actionButtons += `<button class="btn btn-red" onclick="adminAction('${u.email}', 'reject_payment')">رفض الدفع</button><br>`;
+                        } else {
+                            actionButtons += `<button class="btn" onclick="adminAction('${u.email}', 'approve')">تفعيل</button>`;
+                        }
+
+                        actionButtons += `<button class="btn btn-red" onclick="adminAction('${u.email}', 'deactivate')">إلغاء</button>`;
+                        actionButtons += `<button class="btn btn-gray" onclick="adminAction('${u.email}', '${u.status==='active'?'ban':'unban'}')">${u.status==='active'?'حظر':'فك حظر'}</button>`;
+
+                        tbl.innerHTML += `
+                            <tr>
+                                <td>${u.name}<br><small style="color:#777;">${u.email}</small></td>
+                                <td style="color:${u.sub==='active'?'#0f0':'#ff4444'}; font-weight:bold;">
+                                    ${u.sub==='active'?'مفعل':'غير مفعل'} ${paymentBadge}
+                                </td>
+                                <td class="gold">${remaining}</td>
+                                <td>${actionButtons}</td>
+                            </tr>
+                        `;
+                    });
+                }
+            } catch (err) { console.error("Error loading users"); }
+        }
+
+        async function adminAction(email, action) {
+            let days = 30;
+            if(action === 'approve') {
+                const input = prompt(`أدخل عدد أيام التفعيل للمستخدم (${email}):`, "30");
+                if(!input) return;
+                days = parseInt(input);
+            }
+            await fetch('/api/admin/user_action', { method: 'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email, action, days}) });
+            showNotify("✅ تم التحديث");
+            loadAdminUsers(); // ريفريش للجدول
+        }
+
+        async function loadAdminSupport() {
+            const list = document.getElementById('adminMsgsList');
+            try {
+                const res = await fetch('/api/admin/support/all');
+                const data = await res.json();
+                if (Array.isArray(data) && data.length > 0) {
+                    list.innerHTML = data.map(m => `
+                        <div class="msg-card">
+                            <p><strong>من:</strong> ${m.email}</p>
+                            <p style="margin:10px 0;"><strong>الرسالة:</strong> ${m.msg}</p>
+                            <p class="gold" style="margin-bottom:10px;"><strong>ردك الحالي:</strong> ${m.reply || 'لم يتم الرد بعد'}</p>
+                            <button class="btn" onclick="replyMsg(${m.id})">أرسل رد ✉️</button>
+                        </div>
+                    `).join('');
+                } else {
+                    list.innerHTML = '<p style="color:#777; text-align:center;">لا يوجد رسائل من المشتركين.</p>';
+                }
+            } catch (err) { list.innerHTML = '<p style="color:#ff4444; text-align:center;">خطأ في جلب الرسائل.</p>'; }
+        }
+
+        async function replyMsg(id) {
+            const reply = prompt("اكتب ردك للمستخدم:");
+            if(!reply) return;
+            await fetch('/api/admin/support/reply', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ msg_id: id, reply: reply }) });
+            showNotify("✅ تم الإرسال");
+            loadAdminSupport();
+        }
+
+        async function checkBroadcast() {
+            const res = await fetch('/api/broadcast');
+            const data = await res.json();
+            if(data.message) showNotify("📢 " + data.message);
+        }
+
+        async function sendBroadcast() {
+            const msg = document.getElementById('bcMsg').value;
+            await fetch('/api/admin/broadcast', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ message: msg }) });
+            showNotify("✅ تم النشر بنجاح");
+            document.getElementById('bcMsg').value = '';
+        }
+
+        function showSec(id) {
+            // 1. إخفاء كل الأقسام
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            // 2. إزالة التحديد عن كل الأزرار
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            // 3. إظهار القسم المطلوب
+            const section = document.getElementById(id);
+            if(section) section.classList.add('active');
+            
+            // 4. تلوين الزر المطابق برمجياً (لتجنب أي خطأ عند تحديث الصفحة)
+            const navBtn = document.querySelector(`.nav-item[onclick="showSec('${id}')"]`);
+            if(navBtn) navBtn.classList.add('active');
+        }
+
+        function showPayBox(val) {
+            document.querySelectorAll('.pay-box').forEach(b => b.style.display = 'none');
+            document.getElementById('proof-box').style.display = val ? 'block' : 'none';
+            if(val) document.getElementById('pay-'+val).style.display = 'block';
+        }
+
+        function logout() { localStorage.clear(); window.location.href = '/'; }
+
+    </script>
+<script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js')
+        .then(() => console.log("Service Worker Registered"));
+    }
+</script>
+
+</body>
+</html>

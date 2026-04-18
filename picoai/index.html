@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pico Ai - صفقات فوركس ذكية</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0b0b0b">
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* ================= الإعدادات والشموع ================= */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Tajawal', sans-serif; }
+        body { background-color: #0b0b0b; color: #ffffff; overflow-x: hidden; position: relative; }
+        .gold-text { color: #DAA520; }
+        
+        .candlesticks-bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; opacity: 0.08; pointer-events: none; }
+        .candle { position: absolute; width: 24px; bottom: 10%; border-radius: 2px; }
+        .candle::before, .candle::after { content: ''; position: absolute; width: 2px; left: 11px; background-color: inherit; }
+        .candle::before { top: -30px; height: 30px; transition: all 0.5s ease; }
+        .candle::after { bottom: -30px; height: 30px; transition: all 0.5s ease; }
+        .green { background-color: #00ff00; } .red { background-color: #ff0000; }
+
+        @keyframes marketMove { 0% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-30px) scaleY(1.3); } 100% { transform: translateY(10px) scaleY(0.8); } }
+        .c1 { left: 10%; height: 150px; bottom: 20%; animation: marketMove 4s infinite alternate ease-in-out; }
+        .c2 { left: 25%; height: 250px; bottom: 30%; animation: marketMove 5s infinite alternate-reverse ease-in-out; }
+        .c3 { left: 45%; height: 180px; bottom: 15%; animation: marketMove 3.5s infinite alternate ease-in-out; }
+        .c4 { left: 65%; height: 300px; bottom: 25%; animation: marketMove 4.5s infinite alternate-reverse ease-in-out; }
+        .c5 { left: 85%; height: 220px; bottom: 10%; animation: marketMove 6s infinite alternate ease-in-out; }
+        .c6 { left: 95%; height: 120px; bottom: 40%; animation: marketMove 3s infinite alternate-reverse ease-in-out; }
+
+        /* ================= الشريط العلوي والأزرار ================= */
+        .navbar { display: flex; justify-content: space-between; align-items: center; padding: 20px 50px; background-color: rgba(17, 17, 17, 0.9); border-bottom: 2px solid #DAA520; position: relative; z-index: 10; backdrop-filter: blur(5px); }
+        .logo { font-size: 28px; font-weight: bold; } .logo span { color: #DAA520; }
+        nav ul { list-style: none; display: flex; gap: 20px; }
+        nav ul li a { color: #fff; text-decoration: none; transition: color 0.3s ease; font-weight: bold; } nav ul li a:hover { color: #DAA520; }
+        
+        button { cursor: pointer; font-family: 'Tajawal', sans-serif; font-weight: bold; border: none; border-radius: 5px; transition: all 0.3s ease; }
+        .login-btn { background-color: transparent; color: #DAA520; border: 1px solid #DAA520; padding: 8px 20px; } .login-btn:hover { background-color: #DAA520; color: #000; box-shadow: 0 0 10px #DAA520; }
+        .cta-btn { background-color: #DAA520; color: #000; padding: 15px 30px; font-size: 18px; margin-top: 20px; box-shadow: 0 4px 15px rgba(218, 165, 32, 0.3); } .cta-btn:hover { background-color: #b8860b; transform: translateY(-2px); }
+        
+        .ticker-container { border-bottom: 1px solid #333; background-color: #000; position: relative; z-index: 10; }
+        .hero { position: relative; padding: 80px 50px; text-align: center; min-height: 50vh; display: flex; align-items: center; justify-content: center; }
+        .hero-content { position: relative; z-index: 2; max-width: 700px; } .hero-content h1 { font-size: 50px; margin-bottom: 20px; text-shadow: 0 2px 10px rgba(0,0,0,0.8); } .hero-content p { font-size: 20px; line-height: 1.6; color: #cccccc; margin-bottom: 30px;}
+        .section-divider { height: 2px; background: linear-gradient(90deg, transparent, #DAA520, transparent); margin: 60px 0; opacity: 0.5; position: relative; z-index: 2; }
+        
+        /* ================= قسم من نحن (المعلومات) ================= */
+        .info-section { padding: 40px 50px; text-align: center; position: relative; z-index: 2; } .info-section h2 { font-size: 36px; margin-bottom: 40px; color: #fff; }
+        .cards-container { display: flex; justify-content: center; gap: 30px; flex-wrap: wrap; margin-bottom: 50px; }
+        .card { background: linear-gradient(145deg, rgba(21, 21, 21, 0.85), rgba(13, 13, 13, 0.85)); backdrop-filter: blur(5px); border: 1px solid #333; border-radius: 15px; padding: 40px 30px; width: 320px; text-align: center; transition: all 0.4s ease; position: relative; overflow: hidden; }
+        .card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px; background: #DAA520; transform: scaleX(0); transition: transform 0.4s ease; transform-origin: right; }
+        .card:hover { transform: translateY(-10px); border-color: #DAA520; box-shadow: 0 10px 30px rgba(218, 165, 32, 0.15); } .card:hover::before { transform: scaleX(1); }
+        .card h3 { color: #DAA520; font-size: 24px; margin-bottom: 15px; } .card p { color: #aaa; line-height: 1.7; font-size: 16px; }
+
+        /* ================= منطقة التحليل ================= */
+        .upload-area { text-align: center; padding: 20px 50px 80px; position: relative; z-index: 2; }
+        .upload-box { margin: 30px auto 0; max-width: 600px; border: 2px solid #333; padding: 60px 40px; border-radius: 15px; background-color: rgba(20, 20, 20, 0.85); backdrop-filter: blur(5px); position: relative; overflow: hidden; }
+        .lock-icon { font-size: 50px; margin-bottom: 15px; display: block; } .upload-box h3 { color: #fff; font-size: 26px; margin-bottom: 15px; } .upload-box p { color: #aaa; font-size: 16px; line-height: 1.6; margin-bottom: 25px; }
+        .upload-box input[type="file"] { display: none; } .upload-box label { cursor: pointer; color: #DAA520; font-size: 20px; font-weight: bold; display: block; }
+        .upload-box::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(218, 165, 32, 0.03) 10px, rgba(218, 165, 32, 0.03) 20px); pointer-events: none; z-index: 0; }
+        .upload-content { position: relative; z-index: 1; }
+
+        /* ================= النوافذ المنبثقة ================= */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(8px); z-index: 1000; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s; }
+        .modal-content { background: linear-gradient(145deg, #151515, #0a0a0a); border: 1px solid #DAA520; border-radius: 15px; padding: 40px; width: 90%; max-width: 450px; text-align: center; position: relative; transform: translateY(-20px); transition: transform 0.3s; box-shadow: 0 10px 40px rgba(218, 165, 32, 0.2); }
+        .close-modal { position: absolute; top: 15px; right: 20px; font-size: 24px; color: #777; cursor: pointer; transition: color 0.3s; } .close-modal:hover { color: #DAA520; }
+        
+        .input-group { margin-bottom: 20px; text-align: right; }
+        .input-group label { display: block; color: #ccc; margin-bottom: 8px; font-size: 14px; }
+        .input-group input { width: 100%; padding: 12px 15px; background: #000; border: 1px solid #333; border-radius: 8px; color: #fff; outline: none; transition: border 0.3s; } .input-group input:focus { border-color: #DAA520; }
+        
+        .auth-toggle { margin-top: 20px; font-size: 14px; color: #aaa; cursor: pointer; } .auth-toggle span { color: #DAA520; font-weight: bold; text-decoration: underline; }
+        .error-msg { color: #ff4444; font-size: 14px; margin-top: 10px; display: none; }
+        .success-msg { color: #00ff00; font-size: 14px; margin-top: 10px; display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="candlesticks-bg">
+        <div class="candle green c1"></div><div class="candle red c2"></div><div class="candle green c3"></div>
+        <div class="candle red c4"></div><div class="candle green c5"></div><div class="candle red c6"></div>
+    </div>
+
+    <div class="ticker-container">
+        <div class="tradingview-widget-container">
+            <div class="tradingview-widget-container__widget"></div>
+            <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js" async>
+            { "symbols": [ { "proName": "OANDA:XAUUSD", "title": "الذهب (XAU/USD)" }, { "proName": "FX:EURUSD", "title": "اليورو دولار (EUR/USD)" } ], "showSymbolLogo": true, "colorTheme": "dark", "isTransparent": true, "displayMode": "adaptive", "locale": "ar_AE" }
+            </script>
+        </div>
+    </div>
+
+    <header class="navbar">
+        <div class="logo">Pico <span>Ai</span></div>
+        <nav>
+            <ul>
+                <li><a href="#home">الرئيسية</a></li>
+                <li><a href="#about">من نحن</a></li>
+                <li><a href="#team">فريق العمل</a></li>
+                <li><a href="#upload-section">منصة التحليل</a></li>
+            </ul>
+        </nav>
+        <button id="navLoginBtn" class="login-btn" onclick="openAuthModal()">تسجيل الدخول</button>
+    </header>
+
+    <section id="home" class="hero">
+        <div class="hero-content">
+            <h1>اقتنص الفرص بذكاء مع <span class="gold-text">Pico Ai</span></h1>
+            <p>منصتك الاحترافية لتحليل شارتات الفوركس. ارفع صورتك، ودع خوارزميات الذكاء الاصطناعي تحدد لك صفقات السكالبينج بدقة فائقة.</p>
+        </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <section id="about" class="info-section">
+        <h2>اكتشف <span class="gold-text">ميزتنا التنافسية</span></h2>
+        <div class="cards-container">
+            <div class="card">
+                <h3>رؤية Pico Ai</h3>
+                <p>نحن ندمج بين أحدث تقنيات التعرف على الصور وقوة الذكاء الاصطناعي لتقديم إشارات تداول مبنية على بيانات الشموع اليابانية الفورية، لنوفر لك قرارات تداول خالية من المشاعر.</p>
+            </div>
+            <div class="card">
+                <h3>استراتيجية السكالبينج</h3>
+                <p>تم تدريب نموذجنا خصيصاً على فريم الربع ساعة (15M). نقوم باقتناص نقاط الدخول والخروج السريعة لتحقيق أرباح تراكمية وتقليل فترة بقائك في السوق وقت التذبذب.</p>
+            </div>
+            <div id="team" class="card">
+                <h3>فريق TechMind-بالعربي</h3>
+                <p>يقف خلف هذه المنصة فريق تقني متخصص بقيادة خبرات برمجية عميقة في بناء الخوارزميات وأنظمة الذكاء الاصطناعي المتطورة، لضمان استقرار ودقة وسرعة التحليل اللحظي.</p>
+            </div>
+        </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <section id="upload-section" class="upload-area">
+        <h2>منطقة <span class="gold-text">التحليل الفوري</span></h2>
+        <div class="upload-box" id="uploadBox">
+            <div class="upload-content" id="lockedContent">
+                <span class="lock-icon">🔒</span>
+                <h3>هذه الميزة حصرية للمسجلين</h3>
+                <p>أنشئ حسابك المجاني الآن أو سجل دخولك لفتح مساحة العمل الخاصة بك.</p>
+                <button class="cta-btn" onclick="openModal('authModal')">إنشاء حساب / تسجيل دخول</button>
+            </div>
+        </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <div style="text-align: center; padding: 20px; border-top: 1px solid #333; margin-top: 50px;">
+        <a href="#" onclick="openModal('privacyModal')" style="color: #aaa; text-decoration: none; font-size: 16px; transition: 0.3s;">سياسة الخصوصية والاستخدام</a>
+        <p style="color: #555; font-size: 14px; margin-top: 10px;">جميع الحقوق محفوظة © Pico Ai 2026</p>
+    </div>
+
+    <div id="privacyModal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 600px; text-align: right; max-height: 80vh; overflow-y: auto;">
+            <span class="close-modal" onclick="closeModal('privacyModal')">×</span>
+            <h2 class="gold-text" style="margin-bottom: 20px;">سياسة الخصوصية والاستخدام</h2>
+            <p style="color: #ccc; line-height: 1.8;">
+                <strong>1. جمع البيانات:</strong> نقوم بجمع بريدك الإلكتروني بغرض تأمين حسابك وإرسال الإشعارات. لا نقوم بمشاركة بياناتك مع أي طرف ثالث.<br><br>
+                <strong>2. مخاطر التداول:</strong> الإشارات المقدمة من الذكاء الاصطناعي (Pico Ai) هي أدوات مساعدة تحليلية وليست نصيحة مالية حتمية. سوق الفوركس عالي المخاطر، والمنصة غير مسؤولة عن أي خسائر مادية.<br><br>
+                <strong>3. سياسة الاسترجاع:</strong> الاشتراكات الشهرية غير قابلة للاسترجاع بمجرد تفعيلها واستخدام خدمة التحليل اللحظي.<br><br>
+                <strong>4. الاستخدام العادل:</strong> يمنع استخدام روبوتات (Bots) لرفع آلاف الشارتات يومياً، ويحق للإدارة حظر أي حساب يسبب ضغطاً غير مبرر على الخوادم.
+            </p>
+        </div>
+    </div>
+
+    <div id="authModal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('authModal')">×</span>
+            
+            <div id="loginForm">
+                <h2 class="gold-text" style="margin-bottom: 20px;">تسجيل الدخول</h2>
+                <div class="input-group">
+                    <label>البريد الإلكتروني</label>
+                    <input type="email" id="loginEmail" placeholder="example@gmail.com">
+                </div>
+                <div class="input-group">
+                    <label>كلمة المرور</label>
+                    <input type="password" id="loginPassword" placeholder="••••••••">
+                </div>
+                <p id="loginError" class="error-msg"></p>
+                <button class="cta-btn" id="doLoginBtn" style="width: 100%;">دخول</button>
+                <p class="auth-toggle" onclick="toggleAuth('signup')">ليس لديك حساب؟ <span>أنشئ حساباً مجانياً</span></p>
+            </div>
+
+            <div id="signupForm" style="display: none;">
+                <h2 class="gold-text" style="margin-bottom: 20px;">حساب جديد</h2>
+                <div class="input-group">
+                    <label>الاسم الكامل</label>
+                    <input type="text" id="signupName" placeholder="اسمك الكريم">
+                </div>
+                <div class="input-group">
+                    <label>البريد الإلكتروني</label>
+                    <input type="email" id="signupEmail" placeholder="example@gmail.com">
+                </div>
+                <div class="input-group">
+                    <label>كلمة المرور</label>
+                    <input type="password" id="signupPassword" placeholder="••••••••">
+                </div>
+                <p id="signupError" class="error-msg"></p>
+                <p id="signupSuccess" class="success-msg"></p>
+                <button class="cta-btn" id="doSignupBtn" style="width: 100%;">إنشاء حساب مجاني</button>
+                <p class="auth-toggle" onclick="toggleAuth('login')">لديك حساب بالفعل؟ <span>سجل دخولك</span></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.style.display = 'flex';
+            setTimeout(() => { modal.style.opacity = '1'; modal.querySelector('.modal-content').style.transform = 'translateY(0)'; }, 10);
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.style.opacity = '0';
+            modal.querySelector('.modal-content').style.transform = 'translateY(-20px)';
+            setTimeout(() => { modal.style.display = 'none'; }, 300);
+        }
+
+        function toggleAuth(type) {
+            document.getElementById('loginForm').style.display = type === 'signup' ? 'none' : 'block';
+            document.getElementById('signupForm').style.display = type === 'signup' ? 'block' : 'none';
+            document.getElementById('signupError').style.display = 'none';
+            document.getElementById('loginError').style.display = 'none';
+            document.getElementById('signupSuccess').style.display = 'none';
+        }
+
+        function openAuthModal() {
+            if (localStorage.getItem('picoUserName')) {
+                if(confirm("هل تريد تسجيل الخروج؟")) {
+                    localStorage.removeItem('picoUserName');
+                    localStorage.removeItem('picoUserEmail');
+                    localStorage.removeItem('picoUserRole');
+                    localStorage.removeItem('picoUserSub');
+                    location.reload();
+                }
+            } else {
+                openModal('authModal');
+            }
+        }
+
+        window.onload = function() {
+            const savedName = localStorage.getItem('picoUserName');
+            if (savedName) {
+                updateUIForLoggedInUser(savedName);
+            }
+        };
+
+        function updateUIForLoggedInUser(name) {
+            const navBtn = document.getElementById('navLoginBtn');
+            navBtn.innerText = 'الذهاب إلى لوحة التحكم ⚙️';
+            navBtn.style.color = '#fff';
+            
+            // تغيير سلوك الزر ليوجه مباشرة للوحة بدلاً من تسجيل الخروج عند الضغط
+            navBtn.onclick = function() { window.location.href = '/dashboard'; };
+
+            document.getElementById('uploadBox').innerHTML = `
+                <div class="upload-content">
+                    <h3 style="color: #DAA520; margin-bottom: 20px;">أهلاً بك يا ${name}!</h3>
+                    <p style="color: #ccc; margin-bottom: 25px; font-size: 18px;">تم نقل مساحة العمل والتحليل وإدارة الدفع إلى لوحة التحكم الخاصة بك.</p>
+                    <button class="cta-btn" onclick="window.location.href='/dashboard'">الدخول للوحة التحكم</button>
+                </div>
+            `;
+        }
+
+        // --- إنشاء الحساب ---
+        document.getElementById('doSignupBtn').addEventListener('click', async () => {
+            const name = document.getElementById('signupName').value;
+            const email = document.getElementById('signupEmail').value;
+            const password = document.getElementById('signupPassword').value;
+            const errorMsg = document.getElementById('signupError');
+            const successMsg = document.getElementById('signupSuccess');
+            const btn = document.getElementById('doSignupBtn');
+
+            errorMsg.style.display = 'none';
+            successMsg.style.display = 'none';
+
+            if(!name || !email || !password) {
+                errorMsg.innerText = "الرجاء تعبئة جميع الحقول.";
+                errorMsg.style.display = 'block';
+                return;
+            }
+
+            const originalBtnText = btn.innerText;
+            btn.innerText = "جاري الإنشاء... ⏳";
+            btn.disabled = true;
+
+            try {
+                const res = await fetch('/api/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, email, password })
+                });
+                
+                const data = await res.json();
+                
+                if (!res.ok) {
+                    let errorText = data.detail;
+                    if (res.status === 422) {
+                        errorText = "يرجى التأكد من كتابة البريد الإلكتروني بصيغة صحيحة (مثال: name@domain.com).";
+                    } else if (typeof data.detail !== 'string') {
+                        errorText = "حدث خطأ غير معروف، يرجى المحاولة لاحقاً.";
+                    }
+                    throw new Error(errorText);
+                }
+
+                successMsg.innerText = data.message;
+                successMsg.style.display = 'block';
+                
+                setTimeout(() => {
+                    toggleAuth('login');
+                    btn.innerText = originalBtnText;
+                    btn.disabled = false;
+                }, 2000);
+
+            } catch (err) {
+                successMsg.style.display = 'none';
+                errorMsg.innerText = err.message;
+                errorMsg.style.display = 'block';
+                btn.innerText = originalBtnText;
+                btn.disabled = false;
+            }
+        });
+
+        // --- تسجيل الدخول (وتوجيه فوري للوحة التحكم) ---
+        document.getElementById('doLoginBtn').addEventListener('click', async () => {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            const errorMsg = document.getElementById('loginError');
+            const btn = document.getElementById('doLoginBtn');
+
+            errorMsg.style.display = 'none';
+
+            if(!email || !password) {
+                errorMsg.innerText = "الرجاء إدخال الإيميل وكلمة المرور.";
+                errorMsg.style.display = 'block';
+                return;
+            }
+
+            const originalBtnText = btn.innerText;
+            btn.innerText = "جاري الدخول... ⏳";
+            btn.disabled = true;
+
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await res.json();
+                
+                if (!res.ok) throw new Error(data.detail);
+
+                // تخزين كل بيانات المستخدم للوحة التحكم
+                localStorage.setItem('picoUserName', data.name);
+                localStorage.setItem('picoUserEmail', data.email);
+                localStorage.setItem('picoUserRole', data.role);
+                localStorage.setItem('picoUserSub', data.subscription);
+                
+                // توجيه المستخدم مباشرة للوحة التحكم
+                window.location.href = '/dashboard';
+
+            } catch (err) {
+                errorMsg.innerText = err.message || "تأكد من صحة بياناتك";
+                errorMsg.style.display = 'block';
+                btn.innerText = originalBtnText;
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
